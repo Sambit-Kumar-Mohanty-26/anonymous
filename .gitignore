@@ -1,0 +1,15 @@
+/docs/
+/notes/
+
+.env
+.env.*
+!.env.example
+
+/node_modules/
+/.npm-cache/
+/.expo/
+/dist/
+/android/
+/ios/
+/expo-env.d.ts
+*.tsbuildinfo
