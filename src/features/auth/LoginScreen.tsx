@@ -1,63 +1,40 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Redirect } from 'expo-router';
+import { ActivityIndicator } from 'react-native';
+
+import { PortalButton, PortalCard, PortalMessage } from '../../components/ui/PortalCard';
+import { usePortalSession } from './SessionProvider';
 
 export default function LoginScreen() {
+  const { status, message, busy, signIn, signOut, retry } = usePortalSession();
+
+  if (status === 'authorized') return <Redirect href="/dashboard" />;
+
   return (
-    <SafeAreaView style={styles.screen}>
-      <View style={styles.card}>
-        <Text accessibilityRole="header" style={styles.heading}>
-          Sign in to Company Portal
-        </Text>
-        <Text style={styles.description}>
-          Google sign-in is unavailable in this preview.
-        </Text>
-        <Pressable disabled accessibilityRole="button" style={styles.button}>
-          <Text style={styles.buttonLabel}>Sign in with Google</Text>
-        </Pressable>
-      </View>
-    </SafeAreaView>
+    <PortalCard title="Sign in to Company Portal">
+      {status === 'loading' ? (
+        <>
+          <ActivityIndicator accessibilityLabel="Checking access" />
+          <PortalMessage>Checking access…</PortalMessage>
+        </>
+      ) : (
+        <>
+          {status === 'unconfigured' && <PortalMessage>Google sign-in is unavailable until the portal is configured.</PortalMessage>}
+          {message && <PortalMessage error>{message}</PortalMessage>}
+          {status === 'error' ? (
+            <>
+              <PortalMessage error>We couldn’t check your access. Check your connection and try again.</PortalMessage>
+              <PortalButton label="Retry access check" disabled={busy} onPress={retry} />
+              <PortalButton label="Sign out" disabled={busy} onPress={() => void signOut()} />
+            </>
+          ) : (
+            <PortalButton
+              label={busy ? 'Opening Google…' : 'Sign in with Google'}
+              disabled={status === 'unconfigured' || busy}
+              onPress={() => void signIn()}
+            />
+          )}
+        </>
+      )}
+    </PortalCard>
   );
 }
-
-const styles = StyleSheet.create({
-  screen: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-    backgroundColor: '#eff4f3',
-  },
-  card: {
-    width: '100%',
-    maxWidth: 440,
-    padding: 24,
-    gap: 16,
-    borderRadius: 16,
-    borderWidth: 1,
-    borderColor: '#d8e3df',
-    backgroundColor: '#ffffff',
-  },
-  heading: {
-    fontSize: 28,
-    fontWeight: '700',
-    color: '#142c26',
-  },
-  description: {
-    fontSize: 16,
-    lineHeight: 24,
-    color: '#425a52',
-  },
-  button: {
-    minHeight: 48,
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 8,
-    backgroundColor: '#edf1ef',
-  },
-  buttonLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#51645d',
-  },
-});

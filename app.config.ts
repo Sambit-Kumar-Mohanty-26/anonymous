@@ -18,7 +18,7 @@ const config: ExpoConfig = {
     bundler: 'metro',
     output: 'single',
   },
-  plugins: ['expo-router', 'expo-dev-client'],
+  plugins: ['expo-router', 'expo-dev-client', 'expo-secure-store', 'expo-sqlite'],
 };
 
 export default config;
