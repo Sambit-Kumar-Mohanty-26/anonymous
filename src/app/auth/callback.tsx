@@ -20,8 +20,8 @@ export default function AuthCallbackRoute() {
     async function complete() {
       try {
         if (supabase && url) await finishGoogleSignIn(url);
-      } catch {
-        if (mounted) reportSignInError();
+      } catch (error) {
+        if (mounted) reportSignInError(error);
       } finally {
         if (mounted) router.replace('/login');
       }

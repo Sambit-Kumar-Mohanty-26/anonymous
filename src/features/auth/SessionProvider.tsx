@@ -5,11 +5,11 @@ import { AppState, Platform } from 'react-native';
 
 import { supabase } from '../../lib/supabase/client';
 import {
-  domainDeniedMessage, getPortalAccess, type PortalAccount, signInErrorMessage, startGoogleSignIn,
+  authFailureMessage, domainDeniedMessage, getPortalAccess, type PortalAccount, signInErrorMessage, startGoogleSignIn,
 } from './authService';
 
 type SessionSnapshot = { signedIn: boolean };
-type AccessResult = { snapshot: SessionSnapshot; account: PortalAccount | null; failed: boolean };
+type AccessResult = { snapshot: SessionSnapshot; account: PortalAccount | null; error: string | null };
 type SessionValue = {
   status: 'unconfigured' | 'loading' | 'signed-out' | 'authorized' | 'error';
   account: PortalAccount | null;
@@ -18,7 +18,7 @@ type SessionValue = {
   signIn: () => Promise<void>;
   signOut: () => Promise<void>;
   retry: () => void;
-  reportSignInError: () => void;
+  reportSignInError: (error: unknown) => void;
 };
 
 const SessionContext = createContext<SessionValue | null>(null);
@@ -29,7 +29,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const [message, setMessage] = useState<string | null>(null);
   const [action, setAction] = useState<'sign-in' | 'sign-out' | null>(null);
   const activeAction = useRef(false);
-  const reportSignInError = useCallback(() => setMessage(signInErrorMessage), []);
+  const reportSignInError = useCallback((error: unknown) => {
+    setMessage(authFailureMessage('callback', error, signInErrorMessage));
+  }, []);
 
   useEffect(() => {
     if (!supabase) return;
@@ -66,13 +68,17 @@ export function SessionProvider({ children }: PropsWithChildren) {
       try {
         const account = await getPortalAccess(controller.signal);
         if (controller.signal.aborted) return;
-        setResult({ snapshot: current, account, failed: false });
+        setResult({ snapshot: current, account, error: null });
         if (!account) {
           setMessage(domainDeniedMessage);
           await client.auth.signOut({ scope: 'local' });
         }
-      } catch {
-        if (!controller.signal.aborted) setResult({ snapshot: current, account: null, failed: true });
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setResult({ snapshot: current, account: null, error: authFailureMessage(
+            'access', error, 'We couldn’t check your access. Check your connection and try again.',
+          ) });
+        }
       }
     }
 
@@ -87,8 +93,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
     setMessage(null);
     try {
       await startGoogleSignIn();
-    } catch {
-      setMessage(signInErrorMessage);
+    } catch (error) {
+      setMessage(authFailureMessage('start', error, signInErrorMessage));
     } finally {
       activeAction.current = false;
       setAction(null);
@@ -104,8 +110,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
       const { error } = await supabase.auth.signOut({ scope: 'local' });
       if (error) throw error;
       setSnapshot({ signedIn: false });
-    } catch {
-      setMessage('Sign-out could not be completed. Check your connection and try again.');
+    } catch (error) {
+      setMessage(authFailureMessage('logout', error, 'Sign-out could not be completed. Check your connection and try again.'));
     } finally {
       activeAction.current = false;
       setAction(null);
@@ -118,11 +124,11 @@ export function SessionProvider({ children }: PropsWithChildren) {
   if (!supabase) status = 'unconfigured';
   else if (!snapshot || (snapshot.signedIn && !checked) || action === 'sign-out') status = 'loading';
   else if (account) status = 'authorized';
-  else if (checked?.failed) status = 'error';
+  else if (checked?.error) status = 'error';
 
   return (
     <SessionContext.Provider value={{
-      status, account, message, busy: action !== null, signIn, signOut,
+      status, account, message: message ?? checked?.error ?? null, busy: action !== null, signIn, signOut,
       retry: () => setSnapshot((current) => current && { signedIn: current.signedIn }),
       reportSignInError,
     }}>

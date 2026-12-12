@@ -9,6 +9,16 @@ import { prepareAuthCrypto } from '../../lib/supabase/storage';
 export const domainDeniedMessage = 'Access restricted. Please login using your official domain email.';
 export const signInErrorMessage = 'Google sign-in could not be completed. Please try again.';
 
+export function authFailureMessage(stage: 'start' | 'callback' | 'access' | 'logout', error: unknown, fallback: string) {
+  const rateLimited = typeof error === 'object' && error !== null &&
+    (('status' in error && error.status === 429) ||
+     ('code' in error && error.code === 'over_request_rate_limit'));
+
+  // Log a fixed category only. OAuth errors can include sensitive request details.
+  console.warn('[portal-auth]', { stage, category: rateLimited ? 'rate-limited' : 'failed' });
+  return rateLimited ? 'Too many requests. Wait a moment and try again.' : fallback;
+}
+
 export type PortalAccount = {
   email: string;
   display_name: string | null;
@@ -35,6 +45,9 @@ export async function finishGoogleSignIn(value: string) {
   }
 
   const codes = url.searchParams.getAll('code');
+  if (url.searchParams.get('error_code') === 'over_request_rate_limit') {
+    throw Object.assign(new Error('OAuth rate limit reached.'), { status: 429 });
+  }
   if (codes.length !== 1 || !codes[0] || url.searchParams.has('error') || url.searchParams.has('error_code')) {
     throw new Error('Missing valid OAuth authorization code.');
   }
@@ -75,11 +88,11 @@ export async function startGoogleSignIn() {
 
 export async function getPortalAccess(signal: AbortSignal) {
   if (!supabase) return null;
-  const { data, error } = await supabase.rpc('get_portal_access')
+  const { data, error, status } = await supabase.rpc('get_portal_access')
     .abortSignal(signal)
     .maybeSingle()
     .overrideTypes<PortalAccount, { merge: false }>();
 
-  if (error) throw error;
+  if (error) throw Object.assign(error, { status });
   return data;
 }

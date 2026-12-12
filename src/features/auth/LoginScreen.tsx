@@ -22,7 +22,6 @@ export default function LoginScreen() {
           {message && <PortalMessage error>{message}</PortalMessage>}
           {status === 'error' ? (
             <>
-              <PortalMessage error>We couldn’t check your access. Check your connection and try again.</PortalMessage>
               <PortalButton label="Retry access check" disabled={busy} onPress={retry} />
               <PortalButton label="Sign out" disabled={busy} onPress={() => void signOut()} />
             </>

@@ -36,6 +36,25 @@ where singleton;
 
 Use a second Google account to verify that the backend denies access and shows the domain restriction message. If Google requires test users for the consent screen, add both accounts so both reach the backend. Keep the official project in `domain` mode with `staging_email` set to `null`.
 
+### Disable or restore an account
+
+Apply the access lifecycle migration after the initial portal migration. In the Supabase Dashboard, copy the user's UUID from **Authentication → Users**. As a database operator, run the following in SQL Editor with the actual UUID and the reason or ticket reference.
+
+```sql
+select portal_private.set_account_access('USER_UUID', false, 'Offboarding ticket ABC-123');
+```
+
+The portal denies subsequent protected requests immediately. The function returns the number of Supabase sessions removed. A `null` value indicates the database operation could not confirm session removal. The portal denial still applies. Investigate Auth session permissions before claiming provider-level revocation. To restore access, pass `true` with a new reason and have the user sign in again.
+
+To review the operator's recorded changes, run this in SQL Editor. For a shared database role, include the operator's identity or ticket reference in the reason.
+
+```sql
+select occurred_at, operator_role, user_id, enabled, reason, sessions_revoked
+from portal_private.access_audit
+order by id desc
+limit 20;
+```
+
 ## Verify the build
 
 ```sh
@@ -44,6 +63,6 @@ npm run typecheck
 npm run build:web
 ```
 
-The web export is written to `dist/`. Netlify uses that directory and serves the app shell for direct route navigation.
+The web export is written to `dist/`. Netlify serves the app shell for direct route navigation and applies the browser security headers in `netlify.toml`. If Supabase uses a custom hostname, add its HTTPS origin to the `connect-src` rule before deploying. Verify the response headers on both `/login` and `/auth/callback`.
 
 Run `supabase/tests/portal_access.sql` with `psql -v ON_ERROR_STOP=1 -f supabase/tests/portal_access.sql` against a migrated local test database. The script rolls back its test fixtures.

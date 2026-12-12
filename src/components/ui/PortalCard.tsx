@@ -1,21 +1,23 @@
-import type { PropsWithChildren } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { type PropsWithChildren, useState } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 export function PortalCard({ title, children }: PropsWithChildren<{ title: string }>) {
   return (
     <SafeAreaView style={styles.screen}>
-      <View style={styles.card}>
-        <Text accessibilityRole="header" style={styles.heading}>{title}</Text>
-        {children}
-      </View>
+      <ScrollView contentContainerStyle={styles.content}>
+        <View accessibilityRole="main" style={styles.card}>
+          <Text accessibilityRole="header" style={styles.heading}>{title}</Text>
+          {children}
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 export function PortalMessage({ children, error = false }: PropsWithChildren<{ error?: boolean }>) {
   return (
-    <Text accessibilityRole={error ? 'alert' : undefined} style={[styles.message, error && styles.error]}>
+    <Text accessibilityRole={error ? 'alert' : undefined} accessibilityLiveRegion={error ? 'assertive' : 'polite'} style={[styles.message, error && styles.error]}>
       {children}
     </Text>
   );
@@ -26,13 +28,20 @@ export function PortalButton({ label, disabled = false, onPress }: {
   disabled?: boolean;
   onPress: () => void;
 }) {
+  const [focused, setFocused] = useState(false);
+
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ disabled }}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, pressed && styles.pressed, disabled && styles.disabled]}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
+      style={({ pressed }) => [
+        styles.button, pressed && styles.pressed, disabled && styles.disabled,
+        Platform.OS === 'web' && focused && !disabled && styles.focused,
+      ]}
     >
       <Text style={[styles.buttonLabel, disabled && styles.disabledLabel]}>{label}</Text>
     </Pressable>
@@ -42,10 +51,13 @@ export function PortalButton({ label, disabled = false, onPress }: {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
+    backgroundColor: '#eff4f3',
+  },
+  content: {
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    backgroundColor: '#eff4f3',
+    padding: 20,
   },
   card: {
     width: '100%',
@@ -69,6 +81,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#1a5042',
   },
   pressed: { backgroundColor: '#143e33' },
+  focused: { outlineColor: '#142c26', outlineStyle: 'solid', outlineWidth: 3, outlineOffset: 3 },
   disabled: { backgroundColor: '#edf1ef' },
   buttonLabel: { fontSize: 16, fontWeight: '600', color: '#ffffff' },
   disabledLabel: { color: '#51645d' },
