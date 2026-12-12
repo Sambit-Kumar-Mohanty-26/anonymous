@@ -4,6 +4,7 @@ I built a cross-platform company portal with Expo, React Native, and TypeScript.
 
 - [Live web demo](https://anonymousc.netlify.app/)
 - [Android APK on Expo](https://expo.dev/accounts/sambitmohanty26/projects/anonymous/builds/8e7688dc-1f03-4c78-b05c-d310df9ea049)
+- [iOS Simulator build on Expo](https://expo.dev/accounts/sambitmohanty26/projects/anonymous/builds/2433d2d6-4ce4-46d0-a1fa-436e4d61eb54)
 - [Source code](https://github.com/Sambit-Kumar-Mohanty-26/anonymous)
 
 ## Try the demo
@@ -35,7 +36,7 @@ You can also open the same Expo build link directly on an Android phone to downl
 
 ### Test on an iOS Simulator
 
-The repository includes an `ios-simulator` build profile. On macOS with Xcode, you can open an iOS Simulator and run `npm run ios` after completing the local Supabase setup below. Alternatively, build using the `ios-simulator` profile and install that build on an iOS Simulator. On Windows, a hosted Expo Simulator requires an account with simulator access. After launch, use the same approved-account, restart, logout, and denial checks. [Expo iOS Simulator builds](https://docs.expo.dev/build-reference/simulators/) · [Expo-hosted simulator access](https://docs.expo.dev/eas/simulators/get-started/)
+The repository includes an `ios-simulator` build profile with a completed [Expo iOS Simulator build](https://expo.dev/accounts/sambitmohanty26/projects/anonymous/builds/2433d2d6-4ce4-46d0-a1fa-436e4d61eb54). On macOS with Xcode, download and extract the `.tar.gz` archive from that build page and drag the `.app` onto a booted iOS Simulator (or run `xcrun simctl install booted path/to/CompanyPortal.app`), or run `npm run ios` after completing the local Supabase setup below. On Windows, a hosted Expo Simulator requires an account with simulator access. After launch, use the same approved-account, restart, logout, and denial checks. [Expo iOS Simulator builds](https://docs.expo.dev/build-reference/simulators/) · [Expo-hosted simulator access](https://docs.expo.dev/eas/simulators/get-started/)
 
 ## What I built
 
@@ -54,7 +55,7 @@ The repository includes an `ios-simulator` build profile. On macOS with Xcode, y
 | Netlify | Verified the security headers on `/login`, `/auth/callback`, and `/dashboard`. On a mobile-width browser, opening `/dashboard` while signed out redirected to login, and the Google button generated a PKCE sign-in request with the deployed callback. |
 | Android | Installed the linked APK on a Pixel 7 emulator running Android 14. Completed Google sign-in in the system browser and returned to the native dashboard. |
 | Automated checks | Verified the web and native JavaScript exports. Browser tests with a simulated OAuth backend covered callback handling, session restoration, denial, and sign-out. PostgreSQL fixtures covered domain matching, privileges, disabled accounts, stale sessions, and audit records. |
-| iOS | JavaScript export passed. Simulator runtime and live Google sign-in are pending. |
+| iOS | JavaScript export and EAS `ios-simulator` cloud build (`2433d2d6-4ce4-46d0-a1fa-436e4d61eb54`) passed using the Preview Supabase environment. Simulator runtime and live Google sign-in are pending (no macOS/Xcode or Expo-hosted simulator access on Windows). |
 
 ## Run the project locally
 
