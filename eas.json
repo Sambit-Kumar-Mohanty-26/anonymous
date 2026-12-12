@@ -4,6 +4,13 @@
       "developmentClient": true,
       "distribution": "internal"
     },
+    "android-preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "ios-simulator": {
       "distribution": "internal",
       "ios": {

@@ -1,68 +1,135 @@
-# anonymous
+# Company Portal
 
-Company Portal is a React Native app for web, Android, and iOS. It uses Google sign-in and a server-side policy to restrict access to an official email domain.
+I built a cross-platform company portal with Expo, React Native, and TypeScript. Users sign in with Google, and the backend checks whether they can access the dashboard. The default policy admits verified Google emails from `hbplus.fit`.
 
-## Run locally
+- [Live web demo](https://anonymousc.netlify.app/)
+- [Android APK on Expo](https://expo.dev/accounts/sambitmohanty26/projects/anonymous/builds/8e7688dc-1f03-4c78-b05c-d310df9ea049)
+- [Source code](https://github.com/Sambit-Kumar-Mohanty-26/anonymous)
+
+## Try the demo
+
+The demo uses an isolated staging project with one explicitly approved test account. If you’re reviewing the submission and want to try the approved path yourself, send me your Google email so I can approve it in staging. For the denied path, use a second account that can complete the Google consent screen and is outside the staging allowlist.
+
+| Check | What to do | Expected result |
+| --- | --- | --- |
+| Signed-out access | Open `/dashboard` in a private browser window. | The app sends you to login. |
+| Approved sign-in | Select the approved account using **Sign in with Google**. | The dashboard displays your name and email. |
+| Session restoration | Refresh the web dashboard or close and reopen the Android app. | The app restores access while the session is valid and the account is eligible. |
+| Sign-out | Click **Sign out**, then open `/dashboard` again. | The app sends you back to login. |
+| Access denial | Sign in using the second Google account. | The app displays “Access restricted. Please login using your official domain email.” |
+
+### Test on an Android emulator
+
+1. Install Android Studio. In **SDK Manager → SDK Tools**, install **Android Emulator** and **Android SDK Platform-Tools**. Add the SDK's `platform-tools` directory to your terminal's `PATH` so it can run `adb`. [Android emulator setup](https://docs.expo.dev/workflow/android-studio-emulator/)
+2. Open **Device Manager → Create Virtual Device**. Choose a **Pixel 7**, select the **Android 14 (API 34) Google Play** system image for your machine, and start the emulator. That is the device and Android version I used.
+3. Download the [Android APK](https://expo.dev/accounts/sambitmohanty26/projects/anonymous/builds/8e7688dc-1f03-4c78-b05c-d310df9ea049). After the emulator boots, run `adb devices` and confirm that it shows `device`. Install the APK, replacing the example path with the downloaded file's path.
+
+   ```sh
+   adb devices
+   adb install -r "path/to/company-portal.apk"
+   ```
+
+4. Open **Company Portal** from the emulator's app drawer. Tap **Sign in with Google** and use the approved account. The system browser should return to the native dashboard. Use the table above to check restart, sign-out, and the denied account.
+
+You can also open the same Expo build link directly on an Android phone to download and install the APK.
+
+### Test on an iOS Simulator
+
+The repository includes an `ios-simulator` build profile. On macOS with Xcode, you can open an iOS Simulator and run `npm run ios` after completing the local Supabase setup below. Alternatively, build using the `ios-simulator` profile and install that build on an iOS Simulator. On Windows, a hosted Expo Simulator requires an account with simulator access. After launch, use the same approved-account, restart, logout, and denial checks. [Expo iOS Simulator builds](https://docs.expo.dev/build-reference/simulators/) · [Expo-hosted simulator access](https://docs.expo.dev/eas/simulators/get-started/)
+
+## What I built
+
+- Shared web, Android, and iOS routes with Expo Router. The login screen handles pending sign-in, access errors, retry, and sign-out.
+- Google OAuth through Supabase Auth using an authorization code and SHA-256 PKCE. The app validates the callback before exchanging the code.
+- A backend access check that reads the session’s verified Google identity and matches the email domain exactly, ignoring case. The database returns dashboard details only if the live session and account status also pass.
+- Session restoration using Supabase browser storage on web and encrypted SQLite session data with a SecureStore key on native platforms.
+- Operator-controlled offboarding and audit history. Disabling an account blocks its next protected request and attempts to remove its Supabase sessions.
+- A Netlify deployment with direct routing, a Content Security Policy, and other browser security headers. GitHub Actions runs lint, TypeScript checks, the web export, and a dependency audit.
+
+## What I verified
+
+| Area | Evidence |
+| --- | --- |
+| Local web | Completed real Google sign-in with the approved staging account and reached the dashboard. |
+| Netlify | Verified the security headers on `/login`, `/auth/callback`, and `/dashboard`. On a mobile-width browser, opening `/dashboard` while signed out redirected to login, and the Google button generated a PKCE sign-in request with the deployed callback. |
+| Android | Installed the linked APK on a Pixel 7 emulator running Android 14. Completed Google sign-in in the system browser and returned to the native dashboard. |
+| Automated checks | Verified the web and native JavaScript exports. Browser tests with a simulated OAuth backend covered callback handling, session restoration, denial, and sign-out. PostgreSQL fixtures covered domain matching, privileges, disabled accounts, stale sessions, and audit records. |
+| iOS | JavaScript export passed. Simulator runtime and live Google sign-in are pending. |
+
+## Run the project locally
 
 Use Node.js 22.13 or newer within the Node 22 release line.
 
 ```sh
 npm ci
-npm run web
+npm run web -- --localhost --port 8081
 ```
 
-Open the local URL Expo prints. The login preview opens without backend configuration. To enable Google sign-in, complete the setup below and restart Expo.
+Open `http://localhost:8081`. The login screen opens with Google sign-in disabled until you set up Supabase. On Windows PowerShell, use `npm.cmd` if your shell blocks `npm.ps1`.
 
-For Android, set up Android Studio, start an emulator, and run `npm run android`. For iOS on macOS, install Xcode and run `npm run ios`. After linking the project to Expo, the `ios-simulator` EAS build profile can produce a simulator build from Windows.
+### Connect Supabase and Google
 
-## Configure Google sign-in
+1. Create a Supabase project with the Data API enabled. Apply the [admission migration](supabase/migrations/20261211000100_portal_access.sql) followed by the [access lifecycle migration](supabase/migrations/20261211000200_portal_access_lifecycle.sql). Use SQL Editor for a fresh project, or `supabase db push` for a linked project with migration history. If you previously applied the SQL manually, verify the schema and repair the migration history before using `db push`.
+2. Create a **Web application** OAuth client in Google Auth Platform. In Google, set the authorized JavaScript origin to `http://localhost:8081`. Copy the exact callback from the Supabase Google provider into Google’s **Authorized redirect URIs**. It has the form `https://<project-ref>.supabase.co/auth/v1/callback`.
+3. In **Supabase → Authentication → Sign In / Providers**, enable Google and add the Google Client ID and Client Secret. Allow new signups through Google, and leave manual linking and anonymous sign-ins disabled. Keep the Google Client Secret in Supabase.
+4. In **Supabase → Authentication → URL Configuration**, set the local Site URL to `http://localhost:8081`. Add `http://localhost:8081/auth/callback` and `anonymous-staging://auth/callback` to **Redirect URLs** for web and native testing.
+5. Copy `.env.example` to `.env.local`, fill in the following values, and restart Expo. Use your project’s `sb_publishable_…` key.
 
-1. Use a Supabase project for this app and apply the files in `supabase/migrations/` in order. For a linked project, use `supabase db push`.
-2. Enable Google in Supabase Auth using a Google OAuth web application client. Register the Supabase callback shown in the Google provider settings as an authorized redirect URI in Google. Keep the Google OAuth secret in Supabase. Enable Google as the only sign-in provider and keep anonymous sign-in and manual identity linking disabled.
-3. Add the exact app return URLs in Supabase Authentication URL Configuration. For local web use `http://localhost:8081/auth/callback`. For a native staging build use `anonymous-staging://auth/callback`. Add the deployed website's HTTPS `/auth/callback` when deploying.
-4. Copy `.env.example` to `.env.local` and set `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` from your Supabase project. For Netlify set the same two values in the site's build environment. Rebuild the native apps after adding the auth dependencies.
+   ```dotenv
+   EXPO_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+   EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_YOUR_KEY
+   ```
 
-### Authentication and domain access
-
-The app starts Google OAuth through Supabase using an authorization-code flow with SHA-256 PKCE. The callback exchanges the code, then the app asks the database for access. The backend reads the signed-in user's Google identity and grants access only to a verified email whose domain exactly matches the configured domain, case-insensitively. The default is `hbplus.fit`. The database returns the account details only when the policy grants access. Browser sessions persist in browser storage. Native session data is encrypted, with the key held in SecureStore.
-
-To test without an official account, use an isolated staging project. In that project's SQL Editor, set one exact, verified Google email as the staging account. Replace the example address before running this statement.
+If you don’t have an `hbplus.fit` account, run this in your **staging** project’s SQL Editor with the email you want to approve. If your Google OAuth client uses a test-user list, add both testers there so both can complete Google consent.
 
 ```sql
 update portal_private.admission_policy
-set mode = 'staging_email', staging_email = 'approved@example.com'
+set mode = 'staging_email', staging_email = lower('approved@example.com')
 where singleton;
 ```
 
-Use a second Google account to verify that the backend denies access and shows the domain restriction message. If Google requires test users for the consent screen, add both accounts so both reach the backend. Keep the official project in `domain` mode with `staging_email` set to `null`.
+Use `mode = 'domain'` and `staging_email = null` in the official environment.
 
-### Disable or restore an account
+### Run or build the native app
 
-Apply the access lifecycle migration after the initial portal migration. In the Supabase Dashboard, copy the user's UUID from **Authentication → Users**. As a database operator, run the following in SQL Editor with the actual UUID and the reason or ticket reference.
+- **Android development build** — Start an Android emulator or connect a device, then run `npm run android`.
+- **iOS development build** — On macOS with Xcode, start a simulator and run `npm run ios`.
+- **Expo cloud builds** — Add the two public Supabase variables to the Expo project’s **Preview** environment. Use the `android-preview` profile for an installable APK or `ios-simulator` for an iOS Simulator build. If you fork the repository and use your own Expo project, update `owner` and `extra.eas.projectId` in `app.config.ts` for that project.
 
-```sql
-select portal_private.set_account_access('USER_UUID', false, 'Offboarding ticket ABC-123');
+  ```sh
+  npx eas-cli@latest build --platform android --profile android-preview
+  npx eas-cli@latest build --platform ios --profile ios-simulator
+  ```
+
+## Verify the code and access policy
+
+```sh
+npm run lint
+npm run typecheck
+npm audit --audit-level=high
+npm run build:web
 ```
 
-The portal denies subsequent protected requests immediately. The function returns the number of Supabase sessions removed. A `null` value indicates the database operation could not confirm session removal. The portal denial still applies. Investigate Auth session permissions before claiming provider-level revocation. To restore access, pass `true` with a new reason and have the user sign in again.
+The web export goes to `dist/`. To test the database policy, run the following against a migrated local test database. The SQL script rolls back its fixtures.
 
-To review the operator's recorded changes, run this in SQL Editor. For a shared database role, include the operator's identity or ticket reference in the reason.
+```sh
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/tests/portal_access.sql
+```
+
+To test offboarding, sign into staging with the approved account, then copy its UUID from **Supabase → Authentication → Users**. Run the following as a database operator and refresh the dashboard. Access should be denied. The function returns the number of sessions removed, or `null` if session removal could not be confirmed. To restore the account, pass `true` with a new reason and sign in again.
 
 ```sql
+select portal_private.set_account_access('USER_UUID', false, 'Staging offboarding test');
+
 select occurred_at, operator_role, user_id, enabled, reason, sessions_revoked
 from portal_private.access_audit
 order by id desc
 limit 20;
 ```
 
-## Verify the build
+## Deploy the web app
 
-```sh
-npm run lint
-npm run typecheck
-npm run build:web
-```
-
-The web export is written to `dist/`. Netlify serves the app shell for direct route navigation and applies the browser security headers in `netlify.toml`. If Supabase uses a custom hostname, add its HTTPS origin to the `connect-src` rule before deploying. Verify the response headers on both `/login` and `/auth/callback`.
-
-Run `supabase/tests/portal_access.sql` with `psql -v ON_ERROR_STOP=1 -f supabase/tests/portal_access.sql` against a migrated local test database. The script rolls back its test fixtures.
+1. Import the GitHub repository into Netlify and select `main`. [netlify.toml](netlify.toml) uses Node 22, runs `npm run build:web`, publishes `dist/`, and configures routes and headers.
+2. Add the two public Supabase variables to the site’s build environment and deploy. If Supabase uses a custom hostname, add its HTTPS origin to the Content Security Policy’s `connect-src` rule.
+3. Set the Supabase **Site URL** to the live Netlify origin and add `<netlify-origin>/auth/callback` to **Redirect URLs**. Add the Netlify origin to Google’s **Authorized JavaScript origins**. Keep the Supabase provider callback in Google’s **Authorized redirect URIs**.
+4. Repeat the reviewer checks on the deployed site. To roll back the web app, republish the last known good deploy in Netlify. Use a forward database migration for schema fixes so existing access decisions and audit records are preserved.

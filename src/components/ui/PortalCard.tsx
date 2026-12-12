@@ -6,7 +6,7 @@ export function PortalCard({ title, children }: PropsWithChildren<{ title: strin
   return (
     <SafeAreaView style={styles.screen}>
       <ScrollView contentContainerStyle={styles.content}>
-        <View accessibilityRole="main" style={styles.card}>
+        <View accessibilityRole={Platform.OS === 'web' ? 'main' : undefined} style={styles.card}>
           <Text accessibilityRole="header" style={styles.heading}>{title}</Text>
           {children}
         </View>
